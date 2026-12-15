@@ -434,8 +434,13 @@ view.addEventListener('pointerdown',e=>{if(tiltOn&&g&&!g.paused){e.preventDefaul
 // tilt steering: needs a page served from its own site; inside claude.ai it falls back to sliding
 let tiltOn=false,tiltZero=null,tiltRaw=null,tiltSeen=false;
 function tiltAngle(e){const a=(screen.orientation&&screen.orientation.angle)||window.orientation||0;if(a===90)return e.beta;if(a===-90||a===270)return -e.beta;return e.gamma}
+// tighter tilt: a light filter takes out sensor jitter, a small dead zone keeps him centred when the phone is level,
+// and full lock needs about 15% more tilt than before (lower sensitivity)
+let tiltF=null;
 addEventListener('deviceorientation',e=>{if(e.gamma==null)return;tiltSeen=true;tiltRaw=tiltAngle(e);
-  if(!tiltOn||!g||g.paused)return;if(tiltZero===null)tiltZero=tiltRaw;const max=36-st.set.sens*2.6,sp=span(g.P);g.tx=clamp((tiltRaw-tiltZero)/max,-1,1)*sp});
+  if(!tiltOn||!g||g.paused){tiltF=null;return}if(tiltZero===null)tiltZero=tiltRaw;
+  const a=tiltRaw-tiltZero;tiltF=tiltF===null?a:tiltF+(a-tiltF)*.45;
+  const dz=1.2,v=Math.sign(tiltF)*Math.max(0,Math.abs(tiltF)-dz),max=(36-st.set.sens*2.6)*1.15-dz,sp=span(g.P);g.tx=clamp(v/max,-1,1)*sp});
 async function startTilt(){if(st.set.mode!=='tilt'){tiltOn=false;return true}
   try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted')return false}}catch(e){return false}
   if(!tiltSeen)await new Promise(r=>setTimeout(r,900));
